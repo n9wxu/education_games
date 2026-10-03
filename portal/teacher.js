@@ -90,6 +90,23 @@ module.exports = function createTeacher(mounted) {
     notifyListChanged();
     res.json({ ok: true });
   });
+  router.patch('/api/word-lists/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const list = db.getList(id);
+    if (!list) return res.status(404).json({ error: 'List not found' });
+    const { name, grade_level } = req.body || {};
+    const newName = String(name ?? list.name).trim();
+    const newGrade = Number(grade_level ?? list.grade_level) || list.grade_level;
+    if (!newName) return res.status(400).json({ error: 'Name required' });
+    db.updateList(id, newName, newGrade);
+    if (newGrade !== list.grade_level) {
+      // Words carry their own grade (it drives misspelling difficulty); keep them in step with the list.
+      const { buildVariantPool } = require('../games/spelling-invaders/misspeller');
+      for (const w of db.wordsForList(id)) db.setWordGrade(w.id, newGrade, buildVariantPool(w.word, newGrade));
+    }
+    notifyListChanged();
+    res.json({ ok: true });
+  });
   router.delete('/api/word-lists/:id', (req, res) => {
     db.deleteList(Number(req.params.id));
     notifyListChanged();

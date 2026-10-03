@@ -34,6 +34,15 @@
   details summary { cursor: pointer; color: #9db4ff; }
   .pill { font-size: .72rem; padding: 2px 7px; border-radius: 999px; background: #2a3557; }
   .pill.active { background: #2e7d5b; color: #d6ffe9; }
+  button.act:disabled { opacity: .4; cursor: not-allowed; }
+  button.act:disabled:hover { filter: none; }
+  .wl-table th { cursor: pointer; user-select: none; white-space: nowrap; }
+  .wl-table th:hover { color: #fff; }
+  .wl-table tbody tr { cursor: pointer; }
+  .wl-table tbody tr:hover { background: #202b4d; }
+  .wl-table tbody tr.selected { background: #2a3d6e; outline: 1px solid #4f7cff; }
+  .chip.new { border: 1px dashed #7fa0ff; }
+  .chip.on.new { border-color: transparent; }
 </style>
 </head>
 <body>
@@ -342,50 +351,197 @@ async function delPlayer(id, name) {
 }
 
 // ─── Word lists ──────────────────────────────────────────────────────────────
+// Two views share the panel:
+//   catalog — every list in a sortable table; select a row, then Edit / Activate / Delete
+//   editor  — one list only; name, grade, add/delete words are staged locally and
+//             written to the server when the teacher presses Apply (Cancel discards)
+const GRADES = [1,2,3,4,5,6,7];
+const gradeOpts = sel => GRADES.map(g=>`<option value="${g}" ${g===sel?'selected':''}>Grade ${g}</option>`).join('');
+let wlLists = [];                                  // lists as last fetched from the server
+let wlSelected = null;                             // selected list id in the catalog
+let wlSort = { key: 'grade_level', dir: 1 };       // catalog sort column / direction
+let wlEdit = null;                                 // staged editor state, null when in the catalog
+let wlReveal = false;                              // scroll the selected row into view on next catalog render
+
 async function loadWords() {
   const el = document.getElementById('panel-words');
   el.innerHTML = '<p class="muted">Loading…</p>';
-  const lists = await api('/word-lists');
-  el.innerHTML = `<div class="card"><div class="row">
-      <input id="nlName" placeholder="New list name">
-      <select id="nlGrade">${[1,2,3,4,5,6,7].map(g=>`<option value="${g}">Grade ${g}</option>`).join('')}</select>
-      <button class="act" onclick="createList()">Add list</button>
-    </div></div>` +
-    lists.map(l => `<div class="card">
-      <div class="row">
-        <h3 style="margin:0">${esc(l.name)}</h3>
-        <span class="pill ${l.active?'active':''}">${l.active?'active':'inactive'}</span>
+  wlLists = await api('/word-lists');
+  wlEdit = null;
+  renderCatalog();
+}
+
+// ── catalog ──
+function wlSortBy(key) {
+  if (wlSort.key === key) wlSort.dir = -wlSort.dir; else wlSort = { key, dir: 1 };
+  renderCatalog();
+}
+function selectList(id) { wlSelected = (wlSelected === id) ? null : id; renderCatalog(); }
+function renderCatalog() {
+  const el = document.getElementById('panel-words');
+  if (!wlLists.some(l => l.id === wlSelected)) wlSelected = null;
+  const sel = wlLists.find(l => l.id === wlSelected);
+  const { key, dir } = wlSort;
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });  // "Week 2" before "Week 10"
+  const val = l => key === 'words' ? (l.words||[]).length : key === 'active' ? l.active : l.grade_level;
+  const sorted = [...wlLists].sort((a, b) => {
+    const primary = key === 'name' ? byName(a, b) : val(a) - val(b);
+    if (primary) return primary * dir;
+    if (key !== 'grade_level' && a.grade_level !== b.grade_level) return a.grade_level - b.grade_level;
+    return byName(a, b);
+  });
+  const arrow = k => wlSort.key === k ? (wlSort.dir > 0 ? ' ▲' : ' ▼') : '';
+  const sid = sel ? sel.id : 0;
+  el.innerHTML = `
+    <div class="card"><div class="row">
+      <input id="nlName" placeholder="New list name" style="min-width:220px" onkeydown="if(event.key==='Enter')createList()">
+      <select id="nlGrade">${gradeOpts(1)}</select>
+      <button class="act" onclick="createList()">Add</button>
+    </div></div>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <h3 style="margin:0">Word list catalog</h3>
+        <span class="muted">${wlLists.length} list${wlLists.length===1?'':'s'} · click a row to select it, a column header to sort</span>
         <div style="margin-left:auto" class="row">
-          <button class="act ghost" onclick="toggleList(${l.id}, ${l.active?0:1})">${l.active?'Deactivate':'Activate'}</button>
-          <button class="act danger" onclick="delList(${l.id},'${esc(l.name)}')">Delete</button>
+          <button class="act" ${sel?'':'disabled'} onclick="openEditor(${sid})">Edit</button>
+          <button class="act ghost" ${sel?'':'disabled'} onclick="toggleList(${sid}, ${sel && sel.active ? 0 : 1})">${sel && sel.active ? 'Deactivate' : 'Activate'}</button>
+          <button class="act danger" ${sel?'':'disabled'} onclick="delList(${sid}, '${sel ? esc(sel.name) : ''}')">Delete</button>
         </div>
       </div>
-      <div class="row" style="margin:10px 0; gap:6px">
-        ${(l.words||[]).map(w=>`<span class="chip" title="grade ${w.grade_level}">${esc(w.word)}
-          <b style="color:#ff9db0;margin-left:4px;cursor:pointer" onclick="delWord(${l.id},${w.id})">×</b></span>`).join('') || '<span class="muted">no words</span>'}
-      </div>
-      <div class="row">
-        <input id="aw-${l.id}" placeholder="add word" onkeydown="if(event.key==='Enter')addWord(${l.id},${l.grade_level})">
-        <button class="act ghost" onclick="addWord(${l.id},${l.grade_level})">Add word</button>
-      </div>
-    </div>`).join('');
+      <table class="wl-table">
+        <thead><tr>
+          <th onclick="wlSortBy('grade_level')">Grade${arrow('grade_level')}</th>
+          <th onclick="wlSortBy('name')">Name${arrow('name')}</th>
+          <th onclick="wlSortBy('words')">Words${arrow('words')}</th>
+          <th onclick="wlSortBy('active')">Status${arrow('active')}</th>
+        </tr></thead>
+        <tbody>
+          ${sorted.map(l => `<tr class="${l.id===wlSelected?'selected':''}" onclick="selectList(${l.id})" ondblclick="openEditor(${l.id})">
+            <td>Grade ${l.grade_level}</td>
+            <td>${esc(l.name)}</td>
+            <td>${(l.words||[]).length}</td>
+            <td><span class="pill ${l.active?'active':''}">${l.active?'active':'inactive'}</span></td>
+          </tr>`).join('') || '<tr><td colspan="4" class="muted">No word lists yet — add one above.</td></tr>'}
+        </tbody>
+      </table>
+    </div>`;
+  if (sel && wlReveal) { wlReveal = false; el.querySelector('.wl-table tr.selected')?.scrollIntoView({ block: 'center' }); }
 }
 async function createList() {
   const name = document.getElementById('nlName').value.trim();
   const grade_level = Number(document.getElementById('nlGrade').value);
   if (!name) return;
-  await api('/word-lists', { method:'POST', body: JSON.stringify({ name, grade_level }) });
+  try {
+    const r = await api('/word-lists', { method:'POST', body: JSON.stringify({ name, grade_level }) });
+    wlSelected = r.id; wlReveal = true;
+    toast(`Added "${name}"`);
+  } catch (e) { toast('Error: ' + e.message); }
   loadWords();
 }
-async function toggleList(id, active) { await api(`/word-lists/${id}/activate`, { method:'POST', body: JSON.stringify({ active: !!active }) }); loadWords(); }
-async function delList(id, name) { if (!confirm(`Delete list "${name}"?`)) return; await api(`/word-lists/${id}`, { method:'DELETE' }); loadWords(); }
-async function addWord(listId, grade) {
-  const inp = document.getElementById('aw-' + listId);
-  const word = inp.value.trim(); if (!word) return;
-  await api(`/word-lists/${listId}/words`, { method:'POST', body: JSON.stringify({ word, grade_level: grade }) });
+async function toggleList(id, active) {
+  try { await api(`/word-lists/${id}/activate`, { method:'POST', body: JSON.stringify({ active: !!active }) }); }
+  catch (e) { toast('Error: ' + e.message); }
   loadWords();
 }
-async function delWord(listId, wordId) { await api(`/word-lists/${listId}/words/${wordId}`, { method:'DELETE' }); loadWords(); }
+async function delList(id, name) {
+  if (!confirm(`Delete list "${name}" and all its words?`)) return;
+  try { await api(`/word-lists/${id}`, { method:'DELETE' }); toast('List deleted'); }
+  catch (e) { toast('Error: ' + e.message); }
+  loadWords();
+}
+
+// ── editor ──
+function openEditor(id) {
+  const l = wlLists.find(x => x.id === id); if (!l) return;
+  wlEdit = {
+    id, active: l.active, name: l.name, grade_level: l.grade_level,
+    words: (l.words||[]).map(w => ({ id: w.id, word: w.word })),  // existing words on the server
+    removed: new Set(),                                              // ids of existing words to delete on Apply
+    added: [],                                                       // new words to insert on Apply
+    selKey: null,                                                    // selected chip: 'w<id>' or 'a<index>'
+  };
+  renderEditor();
+}
+function editorWords() {
+  const e = wlEdit;
+  return [
+    ...e.words.filter(w => !e.removed.has(w.id)).map(w => ({ key: 'w' + w.id, word: w.word, isNew: false })),
+    ...e.added.map((w, i) => ({ key: 'a' + i, word: w, isNew: true })),
+  ].sort((a, b) => a.word.localeCompare(b.word));
+}
+function renderEditor(focusWord) {
+  const e = wlEdit, el = document.getElementById('panel-words');
+  const words = editorWords();
+  const pending = e.removed.size + e.added.length;
+  el.innerHTML = `<div class="card">
+    <div class="row" style="margin-bottom:14px">
+      <h3 style="margin:0">Edit word list</h3>
+      <span class="pill ${e.active?'active':''}">${e.active?'active':'inactive'}</span>
+      <div style="margin-left:auto" class="row">
+        <button class="act ghost" onclick="cancelEditor()">Cancel</button>
+        <button class="act" onclick="applyEditor()">Apply</button>
+      </div>
+    </div>
+    <div class="row" style="margin-bottom:16px">
+      <label class="muted" for="edName">Name</label>
+      <input id="edName" value="${esc(e.name)}" style="min-width:260px" oninput="wlEdit.name=this.value">
+      <label class="muted" for="edGrade">Grade</label>
+      <select id="edGrade" onchange="wlEdit.grade_level=Number(this.value)">${gradeOpts(e.grade_level)}</select>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <input id="edWord" placeholder="New word" onkeydown="if(event.key==='Enter')stageAddWord()">
+      <button class="act" onclick="stageAddWord()">Add</button>
+      <button class="act danger" ${e.selKey?'':'disabled'} onclick="stageDeleteWord()">Delete word</button>
+      <span class="muted">${words.length} word${words.length===1?'':'s'} · click a word to select it</span>
+    </div>
+    <div class="row" style="gap:6px; min-height:28px">
+      ${words.map(w => `<span class="chip ${w.key===e.selKey?'on':''} ${w.isNew?'new':''}" onclick="selectWord('${w.key}')">${esc(w.word)}</span>`).join('')
+        || '<span class="muted">no words — type one above and press Add</span>'}
+    </div>
+    <p class="muted" style="margin:14px 0 0">${pending ? `${pending} word change${pending===1?'':'s'} pending. ` : ''}Nothing is saved until you press Apply; Cancel discards all changes and returns to the catalog.</p>
+  </div>`;
+  if (focusWord) document.getElementById('edWord').focus();
+}
+function selectWord(key) { wlEdit.selKey = (wlEdit.selKey === key) ? null : key; renderEditor(); }
+function stageAddWord() {
+  const e = wlEdit, inp = document.getElementById('edWord');
+  const word = inp.value.trim().toLowerCase();
+  if (!word) return;
+  const existing = e.words.find(w => w.word.toLowerCase() === word);
+  if (existing && e.removed.has(existing.id)) { e.removed.delete(existing.id); e.selKey = 'w' + existing.id; }  // un-delete
+  else if (existing || e.added.includes(word)) { toast(`"${word}" is already in this list`); inp.select(); return; }
+  else { e.added.push(word); e.selKey = null; }
+  renderEditor(true);
+}
+function stageDeleteWord() {
+  const e = wlEdit, k = e.selKey; if (!k) return;
+  if (k[0] === 'w') e.removed.add(Number(k.slice(1)));
+  else e.added.splice(Number(k.slice(1)), 1);
+  e.selKey = null;
+  renderEditor();
+}
+function cancelEditor() {
+  const e = wlEdit;
+  const orig = wlLists.find(l => l.id === e.id) || {};
+  const dirty = e.removed.size || e.added.length || e.name !== orig.name || e.grade_level !== orig.grade_level;
+  if (dirty && !confirm('Discard your changes to this list?')) return;
+  wlSelected = e.id; wlEdit = null;
+  renderCatalog();
+}
+async function applyEditor() {
+  const e = wlEdit, name = e.name.trim();
+  if (!name) { toast('List name is required'); document.getElementById('edName').focus(); return; }
+  const orig = wlLists.find(l => l.id === e.id) || {};
+  try {
+    if (name !== orig.name || e.grade_level !== orig.grade_level)
+      await api(`/word-lists/${e.id}`, { method:'PATCH', body: JSON.stringify({ name, grade_level: e.grade_level }) });
+    for (const wid of e.removed) await api(`/word-lists/${e.id}/words/${wid}`, { method:'DELETE' });
+    for (const w of e.added) await api(`/word-lists/${e.id}/words`, { method:'POST', body: JSON.stringify({ word: w, grade_level: e.grade_level }) });
+    toast('Changes applied');
+  } catch (err) { toast('Error: ' + err.message); }
+  wlSelected = e.id; wlReveal = true;
+  loadWords();
+}
 
 // ─── Sessions ────────────────────────────────────────────────────────────────
 async function loadSessions() {

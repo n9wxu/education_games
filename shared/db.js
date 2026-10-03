@@ -273,6 +273,7 @@ const q = {
   setActive:         db.prepare('UPDATE spell_word_lists SET active = (id = ?)'),
   setListActive:     db.prepare('UPDATE spell_word_lists SET active = ? WHERE id = ?'),
   deleteList:        db.prepare('DELETE FROM spell_word_lists WHERE id = ?'),
+  updateList:        db.prepare('UPDATE spell_word_lists SET name = ?, grade_level = ? WHERE id = ?'),
   recommendations:   db.prepare(`
     SELECT l.id, l.name, l.grade_level, l.week_number, l.theme,
            COUNT(sw.id) AS total_words,
@@ -295,8 +296,12 @@ const q = {
     ORDER BY sw.grade_level, sw.word
   `),
   getWord:           db.prepare('SELECT * FROM spell_words WHERE id = ?'),
-  insertWord:        db.prepare('INSERT OR IGNORE INTO spell_words (word_list_id, word, grade_level, variants) VALUES (?, ?, ?, ?)'),
+  // Re-adding a word that was deleted (active = 0) revives it instead of being silently ignored.
+  insertWord:        db.prepare(`INSERT INTO spell_words (word_list_id, word, grade_level, variants) VALUES (?, ?, ?, ?)
+    ON CONFLICT(word_list_id, word) DO UPDATE SET active = 1, grade_level = excluded.grade_level, variants = excluded.variants`),
+  wordIdByText:      db.prepare('SELECT id FROM spell_words WHERE word_list_id = ? AND word = ?'),
   updateVariants:    db.prepare('UPDATE spell_words SET variants = ? WHERE id = ?'),
+  setWordGrade:      db.prepare('UPDATE spell_words SET grade_level = ?, variants = ? WHERE id = ?'),
   deactivateWord:    db.prepare('UPDATE spell_words SET active = 0 WHERE id = ?'),
   // Spelling: mastery
   getMastery:        db.prepare('SELECT * FROM spell_mastery WHERE player_id = ? AND word_id = ?'),
@@ -503,12 +508,16 @@ function recommendations(pid)   { return q.recommendations.all(pid); }
 function setActiveList(id)      { q.setActive.run(id); }
 function toggleListActive(id, v){ q.setListActive.run(v ? 1 : 0, id); }
 function deleteList(id)         { q.deleteList.run(id); }
+function updateList(id, name, lvl) { q.updateList.run(name, lvl, id); }
 function allWords()             { return q.allWords.all(); }
 function addWord(listId, word, level, variants) {
-  return q.insertWord.run(listId, word.toLowerCase(), level, JSON.stringify(variants)).lastInsertRowid;
+  const w = word.toLowerCase();
+  q.insertWord.run(listId, w, level, JSON.stringify(variants));
+  return q.wordIdByText.get(listId, w).id;
 }
 function wordsForList(listId)         { return q.wordsForList.all(listId); }
 function updateVariants(id, variants) { q.updateVariants.run(JSON.stringify(variants), id); }
+function setWordGrade(id, level, variants) { q.setWordGrade.run(level, JSON.stringify(variants), id); }
 function deactivateWord(id)           { q.deactivateWord.run(id); }
 function touchMastery(pid, wid)       { q.upsertMastery.run(pid, wid); }
 function recordCorrect(pid, wid)      { q.recordCorrect.run(pid, wid); }
@@ -607,8 +616,8 @@ module.exports = {
   recordPresented, recordEaten, updateBestScore, incrementGames,
   // spelling
   allLists, activeList, getList, createList, recommendations,
-  setActiveList, toggleListActive, deleteList,
-  allWords, addWord, wordsForList, updateVariants, deactivateWord,
+  setActiveList, toggleListActive, deleteList, updateList,
+  allWords, addWord, wordsForList, updateVariants, setWordGrade, deactivateWord,
   touchMastery, recordCorrect, recordPassedCorrect, recordIncorrect,
   masteredWordIds, staleMasteredWord, allMastery, getMastery, masteryWithWords,
   startSession, closeSession, allSessions, logEvent,
