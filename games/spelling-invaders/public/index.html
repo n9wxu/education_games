@@ -44,6 +44,7 @@
   .lobby-hero h1 { font-size: 2rem; background: linear-gradient(135deg,#4af,#a4f);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 4px; }
   .lobby-hero .username { color: #88a; font-size: .9rem; margin-bottom: 20px; }
+  .logout-link { color: #9db4ff; }
 
   .join-btn { display: inline-block; padding: 14px 48px; border: none; border-radius: 10px;
     font-size: 1.1rem; font-weight: 700; cursor: pointer; transition: filter .15s;
@@ -240,7 +241,7 @@
 
     <div class="lobby-hero">
       <h1>🚀 Spelling Invaders</h1>
-      <div class="username" id="lobby-username"></div>
+      <div class="username"><span id="lobby-username"></span> · <a href="#" class="logout-link" onclick="familyLogout();return false">Log out</a></div>
       <div class="color-row" id="color-row"></div>
       <div class="ship-row" id="ship-row"></div>
       <div class="lobby-vol">
@@ -365,5 +366,6 @@
 <script src="/spelling/chiptune2.js/chiptune2.js"></script>
 <script src="/spelling/socket.io/socket.io.js"></script>
 <script src="game.js"></script>
+<script src="/logout.js"></script>
 </body>
 </html>

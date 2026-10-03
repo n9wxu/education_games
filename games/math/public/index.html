@@ -144,6 +144,22 @@
       -webkit-tap-highlight-color:transparent;
     }
     #fullscreenBtn:active { background:rgba(255,255,255,0.2); }
+    #logoutBtn {
+      position:fixed;
+      top:8px;
+      right:64px;
+      z-index:200;
+      background:rgba(0,0,0,0.55);
+      color:white;
+      border:1px solid rgba(255,255,255,0.35);
+      border-radius:8px;
+      padding:10px 12px;
+      font-size:14px;
+      font-family:Arial,sans-serif;
+      cursor:pointer;
+      line-height:1;
+    }
+    #logoutBtn:active { background:rgba(255,255,255,0.2); }
 
     /* ── Auth overlay ── */
     #authOverlay {
@@ -279,6 +295,7 @@
   </div>
 
   <button id="fullscreenBtn" onclick="toggleFullscreen()">&#x26F6;</button>
+  <button id="logoutBtn" onclick="familyLogout()">Log out</button>
 
   <script>
     function scaleGame() {
@@ -338,5 +355,6 @@
 
   <script src="/math/socket.io/socket.io.js"></script>
   <script src="game.js?v=20"></script>
+  <script src="/logout.js"></script>
 </body>
 </html>

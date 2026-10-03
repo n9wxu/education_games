@@ -43,6 +43,13 @@
   .wl-table tbody tr.selected { background: #2a3d6e; outline: 1px solid #4f7cff; }
   .chip.new { border: 1px dashed #7fa0ff; }
   .chip.on.new { border-color: transparent; }
+  .pill.trouble { background: #7d2e3d; color: #ffd6dd; }
+  .bar { display: inline-block; width: 120px; height: 8px; border-radius: 4px; background: #2a3557; overflow: hidden; vertical-align: middle; }
+  .bar i { display: block; height: 100%; background: #3fae7c; }
+  .sp-table tbody tr { cursor: pointer; }
+  .sp-table tbody tr:hover { background: #202b4d; }
+  .sp-table tbody tr.selected { background: #2a3d6e; outline: 1px solid #4f7cff; }
+  header button.act { margin-left: 0; }
 </style>
 </head>
 <body>
@@ -57,9 +64,11 @@
   <header>
     <h1>🎮 Family Games — Teacher</h1>
     <a href="/">← Game menu</a>
+    <button class="act ghost" onclick="doLogout()">Log out</button>
   </header>
   <div class="tabs">
     <button class="tab active" data-tab="players" onclick="showTab('players')">Players</button>
+    <button class="tab" data-tab="spelling" onclick="showTab('spelling')">Spelling Progress</button>
     <button class="tab" data-tab="words" onclick="showTab('words')">Word Lists</button>
     <button class="tab" data-tab="typing" onclick="showTab('typing')">Typing Train</button>
     <button class="tab" data-tab="skate" onclick="showTab('skate')">Skate 'n' Add</button>
@@ -71,6 +80,7 @@
   </div>
   <main>
     <div class="panel active" id="panel-players"></div>
+    <div class="panel" id="panel-spelling"></div>
     <div class="panel" id="panel-words"></div>
     <div class="panel" id="panel-typing"></div>
     <div class="panel" id="panel-skate"></div>
@@ -107,11 +117,16 @@ async function doLogin() {
   }
 }
 
+function doLogout() {
+  sessionStorage.removeItem('tpw');
+  location.reload();
+}
+
 function showTab(t) {
   document.querySelectorAll('.tab').forEach(el => el.classList.toggle('active', el.dataset.tab === t));
   document.querySelectorAll('.panel').forEach(el => el.classList.remove('active'));
   document.getElementById('panel-' + t).classList.add('active');
-  ({ players: loadPlayers, words: loadWords, typing: loadTyping, skate: loadSkate, reading: loadReading, more: loadMore, requests: loadRequests, sessions: loadSessions, live: loadLive }[t])();
+  ({ players: loadPlayers, spelling: loadSpelling, words: loadWords, typing: loadTyping, skate: loadSkate, reading: loadReading, more: loadMore, requests: loadRequests, sessions: loadSessions, live: loadLive }[t])();
 }
 
 // ─── More games (shared arcade stats) ────────────────────────────────────────
@@ -348,6 +363,100 @@ async function delPlayer(id, name) {
   if (!confirm(`Delete ${name} and all their progress? This cannot be undone.`)) return;
   await api(`/players/${id}`, { method: 'DELETE' });
   loadPlayers();
+}
+
+// ─── Spelling progress ───────────────────────────────────────────────────────
+// Both spelling games (Invaders + Sniper) share one mastery record per student per
+// word. Top card: one row per student; select a row to see that student's lists,
+// and open a list to see every word in it.
+let spPlayers = [], spLists = [], spSelected = null;
+const spRight = m => m.times_correct + m.correct_passes;
+function spStatus(m) {
+  if (!m || !m.times_seen) return 'new';
+  if (m.mastered) return 'mastered';
+  const tries = spRight(m) + m.times_incorrect;
+  return (m.times_incorrect >= 2 && spRight(m) / tries < 0.7) ? 'trouble' : 'learning';
+}
+const SP_LABEL = { trouble: 'needs help', learning: 'learning', mastered: 'mastered', new: 'not seen yet' };
+const SP_ORDER = { trouble: 0, learning: 1, mastered: 2, new: 3 };
+const spPill = st => `<span class="pill ${st==='mastered'?'active':st==='trouble'?'trouble':''}">${SP_LABEL[st]}</span>`;
+const spDay = ts => ts ? new Date(ts*1000).toLocaleDateString() : '—';
+
+async function loadSpelling() {
+  const el = document.getElementById('panel-spelling');
+  el.innerHTML = '<p class="muted">Loading…</p>';
+  [spPlayers, spLists] = await Promise.all([ api('/players'), api('/word-lists') ]);
+  const known = new Set(spLists.flatMap(l => l.words.map(w => w.id)));
+  for (const p of spPlayers) {
+    p.byWord = new Map((p.spellingMastery||[]).filter(m => known.has(m.word_id)).map(m => [m.word_id, m]));
+    const rows = [...p.byWord.values()];
+    const right = rows.reduce((n, m) => n + spRight(m), 0), wrong = rows.reduce((n, m) => n + m.times_incorrect, 0);
+    p.sp = {
+      practiced: rows.length,
+      mastered:  rows.filter(m => spStatus(m) === 'mastered').length,
+      learning:  rows.filter(m => spStatus(m) === 'learning').length,
+      trouble:   rows.filter(m => spStatus(m) === 'trouble').length,
+      accuracy:  right + wrong ? Math.round(right / (right + wrong) * 100) : null,
+      last:      Math.max(0, ...rows.map(m => m.last_seen || 0)),
+    };
+  }
+  if (!spPlayers.some(p => p.id === spSelected)) spSelected = null;
+  if (spSelected == null) spSelected = (spPlayers.find(p => p.sp.practiced) || {}).id ?? null;
+  renderSpelling();
+}
+function spSelect(id) { spSelected = id; renderSpelling(); }
+function renderSpelling() {
+  const el = document.getElementById('panel-spelling');
+  if (!spPlayers.length) { el.innerHTML = '<p class="muted">No players yet.</p>'; return; }
+  const overview = `<div class="card">
+    <div class="row" style="margin-bottom:10px">
+      <h3 style="margin:0">Spelling progress</h3>
+      <span class="muted">Spelling Invaders + Spelling Sniper combined · click a student for details</span>
+    </div>
+    <table class="sp-table">
+      <thead><tr><th>Student</th><th>Words practiced</th><th>Mastered</th><th>Learning</th><th>Needs help</th><th>Accuracy</th><th>Last practiced</th></tr></thead>
+      <tbody>${spPlayers.map(p => `<tr class="${p.id===spSelected?'selected':''}" onclick="spSelect(${p.id})">
+        <td><b>${esc(p.username)}</b></td>
+        <td>${p.sp.practiced}</td><td>${p.sp.mastered}</td><td>${p.sp.learning}</td><td>${p.sp.trouble}</td>
+        <td>${p.sp.accuracy == null ? '—' : p.sp.accuracy + '%'}</td><td>${spDay(p.sp.last)}</td>
+      </tr>`).join('')}</tbody>
+    </table>
+    <p class="muted" style="margin:10px 0 0">A word is <b>mastered</b> after 3 right answers, 10 correct passes and 5 in a row without a mistake.
+      <b>Needs help</b> = 2 or more mistakes and under 70% right.</p>
+  </div>`;
+  const p = spPlayers.find(x => x.id === spSelected);
+  el.innerHTML = overview + (p ? spDetail(p) : '');
+}
+function spDetail(p) {
+  if (!p.sp.practiced) return `<div class="card"><h3>${esc(p.username)}</h3><span class="muted">Has not played a spelling game yet.</span></div>`;
+  const wordRows = l => l.words.map(w => { const m = p.byWord.get(w.id); return { w, m, st: spStatus(m) }; });
+  const trouble = spLists.flatMap(wordRows).filter(r => r.st === 'trouble')
+    .sort((a, b) => b.m.times_incorrect - a.m.times_incorrect || a.w.word.localeCompare(b.w.word));
+  const started = spLists.map(l => ({ l, rows: wordRows(l) })).filter(x => x.rows.some(r => r.m));
+  const waiting = spLists.filter(l => l.active && l.words.length && !l.words.some(w => p.byWord.has(w.id))).length;
+  return `<div class="card">
+    <h3>${esc(p.username)}</h3>
+    <div style="margin:8px 0 12px">${trouble.length
+      ? 'Words that need help: ' + trouble.map(r => `<span class="chip" style="cursor:default" title="${spRight(r.m)} right, ${r.m.times_incorrect} mistakes">${esc(r.w.word)} · ${r.m.times_incorrect}✗</span>`).join(' ')
+      : '<span class="muted">No trouble words right now 👍</span>'}</div>
+    ${started.map(({ l, rows }) => {
+      const n = st => rows.filter(r => r.st === st).length;
+      const pct = Math.round(n('mastered') / rows.length * 100);
+      rows.sort((a, b) => SP_ORDER[a.st] - SP_ORDER[b.st] || a.w.word.localeCompare(b.w.word));
+      return `<details style="border-top:1px solid #28324f;padding:8px 0">
+        <summary><b>${esc(l.name)}</b> <span class="muted">Grade ${l.grade_level}${l.active?'':' · inactive'}</span>
+          &nbsp;<span class="bar"><i style="width:${pct}%"></i></span>
+          <span class="muted">${n('mastered')} of ${rows.length} mastered · ${n('learning')} learning · ${n('trouble')} need help · ${n('new')} not seen</span></summary>
+        <table style="margin-top:8px">
+          <tr><th>Word</th><th>Status</th><th>Times shown</th><th>Right answers</th><th>Correct passes</th><th>Mistakes</th><th>In a row</th><th>Last practiced</th></tr>
+          ${rows.map(({ w, m, st }) => `<tr><td>${esc(w.word)}</td><td>${spPill(st)}</td>` + (m
+            ? `<td>${m.times_seen}</td><td>${m.times_correct}</td><td>${m.correct_passes}</td><td>${m.times_incorrect}</td><td>${m.streak}</td><td>${spDay(m.last_seen)}</td>`
+            : '<td class="muted" colspan="6">—</td>') + '</tr>').join('')}
+        </table>
+      </details>`;
+    }).join('')}
+    ${waiting ? `<p class="muted" style="margin:10px 0 0">${waiting} more active list${waiting===1?'':'s'} not started yet.</p>` : ''}
+  </div>`;
 }
 
 // ─── Word lists ──────────────────────────────────────────────────────────────

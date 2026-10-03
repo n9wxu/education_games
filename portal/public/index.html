@@ -35,9 +35,14 @@
   footer { margin-top: auto; padding-top: 48px; }
   .teacher-link { color: #ffe08a; text-decoration: none; font-weight: 600; opacity: .9; }
   .teacher-link:hover { text-decoration: underline; }
+  #whoBar { position: absolute; top: 14px; right: 18px; display: none; align-items: center; gap: 10px; font-size: .95rem; }
+  #whoBar button { background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.3);
+                   border-radius: 999px; padding: 6px 14px; font-size: .9rem; cursor: pointer; }
+  #whoBar button:hover { background: rgba(255,255,255,.28); }
 </style>
 </head>
 <body>
+  <div id="whoBar"><span id="whoName"></span><button onclick="familyLogout()">Log out</button></div>
   <h1>🎮 Family Games</h1>
   <p class="subtitle">Pick a game — one login works across all of them.</p>
 
@@ -132,6 +137,20 @@
     fetch('/wizard/api/status').then(r => r.json())
       .then(s => { if (s.aiEnabled) document.getElementById('wizardCard').style.display = ''; })
       .catch(() => {});
+  </script>
+  <script src="/logout.js"></script>
+  <script>
+    // Show who is signed in (any game's saved login counts) with a Log out button.
+    (async () => {
+      const tokens = [...new Set(familyTokens().map(t => t.token))];
+      if (!tokens.length) return;
+      const names = (await Promise.all(tokens.map(t =>
+        fetch('/math/api/me', { headers: { Authorization: 'Bearer ' + t } })
+          .then(r => r.ok ? r.json() : null).then(me => me && me.username).catch(() => null)))).filter(Boolean);
+      if (!names.length) return;
+      document.getElementById('whoName').textContent = '👤 ' + [...new Set(names)].join(', ');
+      document.getElementById('whoBar').style.display = 'flex';
+    })();
   </script>
 
   <footer>
