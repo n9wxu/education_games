@@ -1,6 +1,5 @@
 import { Room } from './room.js';
 import { element, escapeHtml, show } from './markup.js';
-import { openSiteFrame } from './site-frame.js';
 import { recall, remember } from './storage.js';
 import { reloadIfOutdated } from './update.js';
 
@@ -41,7 +40,6 @@ const MENU = ({ title, lead, help }) => `
     <h2>Open games</h2>
     <ul id="rooms" class="list"></ul>
     <details open><summary>How to play</summary><ul>${help.map(line => `<li>${line}</li>`).join('')}</ul></details>
-    <a id="all-games" href="../../">All games</a>
   </div>`;
 
 const GAME_BAR = `
@@ -76,7 +74,7 @@ function toggleFullscreen() {
 
 // The menu, the bar above the game and the comings and goings, the same for every game. `stage` draws the
 // game itself: enter(room), view(view), news(item) and exit().
-export async function startShell({ game, menu, profile, stage }) {
+export function startShell({ game, menu, profile, stage }) {
   let room = null;
   let isOpening = false;
   const isIdleAtMenu = () => room === null && !isOpening;
@@ -85,15 +83,12 @@ export async function startShell({ game, menu, profile, stage }) {
   element('bar').innerHTML = GAME_BAR;
   const extras = element('menu-extras');
   if (extras) element('extras').append(extras.content);
-  const siteFrame = await openSiteFrame({ game: game.title, beforeLeaving: () => room?.leave(), fallbackLink: element('all-games') });
 
   const options = () => ({ game, player: { id: playerId(), name: element('name').value.trim(), profile: profile() } });
 
   function showMenu(message = '') {
     room = null;
     stage.exit();
-    siteFrame.leaveChat();
-    siteFrame.show();
     history.replaceState(null, '', location.pathname);
     element('menu-message').textContent = message;
     element('menu').hidden = false;
@@ -125,7 +120,6 @@ export async function startShell({ game, menu, profile, stage }) {
     element('connection').hidden = true;
     element('menu').hidden = true;
     element('game').hidden = false;
-    siteFrame.hide();
     fitStage(stage.size);
     stage.enter(room);
   }
@@ -135,12 +129,8 @@ export async function startShell({ game, menu, profile, stage }) {
     show(element('bar-status'), room.code
       ? `Code <span class="code">${escapeHtml(room.code)}</span>, ${names}`
       : 'Playing alone');
-    if (room.code) siteFrame.joinChat({ code: room.code, name: nameIn(view) });
     stage.view(view);
   }
-
-  // The host gives a second player of the same name a number.
-  const nameIn = view => (view.players ?? view.ships).find(({ id }) => id === room.me.id)?.name ?? room.me.name;
 
   function leave() {
     room?.leave();
