@@ -4,6 +4,7 @@ import { HEIGHT, WIDTH, halfWidthOf } from './falling.js';
 import { Progress } from './progress.js';
 import { prepareSetup, profileFor, showProgress, studyFor } from './setup.js';
 import { Bullets, Effects, SHIP_Y, drawPlayerShip, drawSpace, drawWord } from './sky.js';
+import { Band } from './band.js';
 import { sounds } from './sound.js';
 
 const SHIP_SPEED = 0.2;
@@ -27,6 +28,7 @@ export class Cockpit {
     this.progress = new Progress();
     this.bullets = new Bullets();
     this.effects = new Effects();
+    this.band = new Band(({ title, by }) => this.effects.caption(`♫ ${title}, by ${by}`, '#8888a0', 580));
     this.room = null;
     this.view = null;
     this.x = WIDTH / 2;
@@ -52,7 +54,7 @@ export class Cockpit {
     return {
       size: this.size,
       enter: room => this.enter(room),
-      exit: () => { this.room = null; this.held.clear(); },
+      exit: () => this.exit(),
       view: view => this.receive(view),
       news: item => this.news[item.kind]?.(item),
     };
@@ -66,6 +68,13 @@ export class Cockpit {
     show(element('learned'), '');
     element('results').hidden = true;
     this.variant.onEnter?.(this);
+    this.band.start();
+  }
+
+  exit() {
+    this.room = null;
+    this.held.clear();
+    this.band.stop();
   }
 
   get me() { return this.view?.ships.find(ship => ship.id === this.room?.me.id); }
@@ -135,10 +144,21 @@ export class Cockpit {
     this.holdButton('left', 'arrowleft');
     this.holdButton('right', 'arrowright');
     element('fire').addEventListener('pointerdown', () => this.fire());
+    element('music').addEventListener('click', () => this.toggleMusic());
+    this.showMusicButton();
     element('again').addEventListener('click', () => {
       element('results').hidden = true;
       this.act({ act: 'again' });
     });
+  }
+
+  toggleMusic() {
+    this.band.toggle();
+    this.showMusicButton();
+  }
+
+  showMusicButton() {
+    element('music').setAttribute('aria-pressed', this.band.isOn);
   }
 
   holdButton(id, key) {

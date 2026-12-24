@@ -13,6 +13,7 @@
 #learned { position: absolute; left: 10px; top: 46px; width: 130px; font-size: 13px; color: #44dd88; pointer-events: none; }
 #tools { position: absolute; top: 4px; left: 150px; display: flex; gap: 8px; }
 #tools button { padding: 4px 12px; background: rgba(255, 255, 255, .12); }
+#music[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
 #controls { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: space-between; padding: 0 12px; pointer-events: none; }
 #controls div { display: flex; gap: 10px; }
 #controls button { min-width: 64px; height: 56px; font-size: 22px; background: rgba(255, 255, 255, .12); pointer-events: auto; touch-action: none; }
