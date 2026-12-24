@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Math Gator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E🐊%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../common/shell.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="menu"></main>
+<section id="game" hidden>
+  <header id="bar"></header>
+  <div id="area">
+    <div id="stage">
+      <canvas id="canvas" width="950" height="500"></canvas>
+      <div id="flash" role="status" hidden></div>
+      <div id="stats"></div>
+      <div id="game-over" hidden>
+        <h2>GAME OVER</h2>
+        <p id="final-score"></p>
+        <ol id="best-runs"></ol>
+        <button id="again" class="primary">Play again</button>
+      </div>
+      <button id="steal" hidden>STEAL!</button>
+    </div>
+    <div id="connection" hidden>Reconnecting…</div>
+  </div>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

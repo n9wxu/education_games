@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spelling Invaders</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E🚀%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="../common/shell.css">
+<link rel="stylesheet" href="../spelling/spelling.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="menu"></main>
+<template id="menu-extras">
+  <div id="setup"></div>
+  <details><summary>Words you have mastered</summary><div id="progress"></div></details>
+</template>
+<section id="game" hidden>
+  <header id="bar"></header>
+  <div id="area">
+    <div id="stage">
+      <canvas id="canvas" width="900" height="600"></canvas>
+      <div id="score"></div>
+      <div id="learned"></div>
+      <div id="board"></div>
+      <div id="tools"><button id="bomb" aria-label="Bomb"></button><button id="pause" aria-label="Pause">⏸</button></div>
+      <div id="controls">
+        <div><button id="left" class="touch-only" aria-label="Left">◀</button><button id="right" class="touch-only" aria-label="Right">▶</button></div>
+        <div><button id="fire" class="touch-only" aria-label="Fire">🔥</button></div>
+      </div>
+
+      <div id="pause-cover" class="cover" hidden><h2>PAUSED</h2><p id="pause-text"></p></div>
+      <div id="results" class="cover" hidden><h2>OUT OF LIVES</h2><div id="results-text"></div><button id="again" class="primary">Play again</button></div>
+    </div>
+    <div id="connection" hidden>Reconnecting…</div>
+  </div>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>
