@@ -16,6 +16,9 @@ const LEARNED_SHOWN = 10;
 const isTyping = event => ['INPUT', 'SELECT'].includes(event.target.tagName);
 const byStanding = (a, b) => b.mastered.length - a.mastered.length || b.score - a.score;
 
+// Browsers that fill in a box send key events that have no key.
+const isTyped = event => event.key !== undefined;
+
 // The screen and the controls of a spelling game. Each game adds its own news, keys and overlays through
 // `variant`: { game, menu, fallSpeed, news(cockpit), onView(cockpit, view), keys(cockpit), onEnter(cockpit) }.
 export class Cockpit {
@@ -125,8 +128,8 @@ export class Cockpit {
   // ---- controls
 
   listen() {
-    document.addEventListener('keydown', event => this.keyDown(event));
-    document.addEventListener('keyup', event => this.held.delete(event.key.toLowerCase()));
+    document.addEventListener('keydown', event => isTyped(event) && this.keyDown(event));
+    document.addEventListener('keyup', event => isTyped(event) && this.held.delete(event.key.toLowerCase()));
     window.addEventListener('blur', () => this.held.clear());
     element('canvas').addEventListener('pointerdown', event => this.aimAt(event));
     this.holdButton('left', 'arrowleft');

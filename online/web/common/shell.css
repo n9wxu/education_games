@@ -17,7 +17,9 @@ input, select { min-height: 44px; padding: 8px 12px; border-radius: 10px; border
 .lead { margin: 4px 0 20px; color: var(--dim); }
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
 .choices { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
-#join-code { width: 8em; text-transform: uppercase; letter-spacing: .1em; }
+input[type=search] { appearance: none; }
+input[type=search]::-webkit-search-cancel-button { display: none; }
+#join-room { margin-left: 8px; width: 8em; text-transform: uppercase; letter-spacing: .1em; }
 .list { list-style: none; margin: 0; padding: 0; }
 .list li { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .grow { flex: 1; }

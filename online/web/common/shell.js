@@ -18,19 +18,22 @@ const TROUBLE = {
 };
 const explain = why => TROUBLE[why] ?? `The game could not be opened (${why}).`;
 
+// Password managers take a name beside a code for a sign-in form. They leave search boxes alone.
+const NOT_A_SIGN_IN = 'type="search" autocomplete="off" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"';
+
 const MENU = ({ title, lead, help }) => `
   <div class="sheet">
     <h1>${title}</h1>
     <p class="lead">${lead}</p>
-    <label class="field">Your name <input id="name" maxlength="12" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+    <label class="field">Your name <input id="name" name="gamer" ${NOT_A_SIGN_IN} maxlength="12" spellcheck="false" placeholder="Player"></label>
     <div id="extras"></div>
     <div class="choices">
       <button id="alone" class="primary">Play alone</button>
       <button id="host-public">Host an open game</button>
       <button id="host-private">Host a private game</button>
     </div>
-    <form id="join-form" class="field">
-      <label>Game code <input id="join-code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <form id="join-form" class="field" role="search" autocomplete="off">
+      <label>Friend's game <input id="join-room" name="room" ${NOT_A_SIGN_IN} maxlength="6" placeholder="ABC123" autocapitalize="characters" spellcheck="false"></label>
       <button>Join</button>
     </form>
     <p id="menu-message" class="message" role="alert"></p>
@@ -157,7 +160,7 @@ export function startShell({ game, menu, profile, stage }) {
   element('host-private').addEventListener('click', () => open(() => Room.host(options(), false)));
   element('join-form').addEventListener('submit', event => {
     event.preventDefault();
-    const code = element('join-code').value.trim().toUpperCase();
+    const code = element('join-room').value.trim().toUpperCase();
     if (code) open(() => Room.join(options(), { code }));
   });
   element('rooms').addEventListener('click', ({ target }) => {
@@ -177,7 +180,7 @@ export function startShell({ game, menu, profile, stage }) {
   const invitedTo = location.hash.slice(1).toUpperCase();
   showMenu();
   if (invitedTo) {
-    element('join-code').value = invitedTo;
+    element('join-room').value = invitedTo;
     if (element('name').value) open(() => Room.join(options(), { code: invitedTo }));
   }
 }
