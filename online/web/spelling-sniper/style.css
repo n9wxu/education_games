@@ -1,0 +1,3 @@
+:root { --accent: #ff8866; --on-accent: #2a0a04; }
+#spell-word { font: 700 34px monospace; letter-spacing: 2px; color: var(--accent); }
+#spell-answer { width: 420px; font: 24px monospace; letter-spacing: 2px; text-align: center; user-select: text; -webkit-user-select: text; }
